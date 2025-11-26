@@ -235,7 +235,7 @@ void air_control_trot(struct_MC *p)
  */
 void air_control_status(struct_MC *p, int closeFlag)
 {
-	float prePositive = 1- 0.98;
+	float prePositive = 1- 0.98;// 1-0.98
 	float preClose = 1- 0.3;
 if(p->gaitMode==0x03||p->gaitMode==0x0D)
 			prePositive=1-0.95;

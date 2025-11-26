@@ -9,7 +9,7 @@
 #include <stdlib.h>
 #define PI 3.1415926
 
-#define StancePullHight 14				//10
+#define StancePullHight 6				//10
 #define StancePullHightDiag -4
 #define transferForceX 5
 #define TrialCorrectionHeight 5.0
@@ -39,7 +39,7 @@ struct CreepMotionControl mc, transition;
 // 0-trot_90;	1-amble_90; 2-trot_180; 3-amble_180; 
 // 4-tort Outer curved; 5-amble Outer curved; 6-tort Inner curved; 7-amble Inner curved;
 // 8-amble_90 back; 9-tort_180 turn; 10-amble_180 turn;12-ground,13-20min
-int gaitModeBuffer = 0X03;
+int gaitModeBuffer = 0X02;
 uint16_t pressureThreshold[4];
 int updateStatus, statusNum, runFlag,controlRunFlag;
 float timeGaitBuffer, targetCoMVelocityBuffer[3], pressHightBuffer[4];
@@ -49,21 +49,49 @@ bool isSecendTrial;
 bool isSecendUp;
 int manualControl;
 float legv_rate[4]={0};
-float ftsZeroSet[12]= {	//0	 
+float ftsZeroSet[12]= {//0	 
+2, 0, 6,
 0, 0, 0,
--4, 0, 6,
-0, -6, 0,
-0, 0, 4
+0, -4,-2,
+-2, 0, 0
 };
 
 float offset90[12]= {0
 
 };
 float offset180[12]={//0
--4,0,10,
--4,-4,10,
-4,0,10,
-4,0,10
+/*
+	涵道内曲面姿态-Y
+ */
+//-4, -4, -4,
+//-4, -8, -4,
+//12, -4, 0,
+//8, -10, 0
+//	
+/*
+	涵道内曲面姿态+X
+ */
+//-4, -4, 0,
+//-4, -10, -8,
+//12, -4,4,
+//8, -10, -4
+//	
+	/* 
+	前伸
+	*/
+	
+//8, -4, 0,
+//8, -10, -8,
+//12, -4,4,
+//8, -10, -4
+
+/*
+	180°倒置面姿态
+	*/
+-4, -4, 0,
+-4, -8, 0,
+8, -4, 0,
+8, -8, 0
 };
 float offset180Turn[12]={	0
 
@@ -147,14 +175,14 @@ case 0x01:	//	offset of initial position	in 90 degrees	; Amble
 	p->targetCoMVelocity.element[2][0] = 0;
 	break;
 case 0x02:	//	offset of initial position	in 180 degrees	; Tort
-	p->timeGait = 2;
+	p->timeGait = 4;
 	float timeForSwingPhase2[]={ 	8*p->timeGait/16, 	16*p->timeGait/16,	
 																0, 		 							8*p->timeGait/16,		
 																0, 	 	 							8*p->timeGait/16,		
 																8*p->timeGait/16, 	16*p->timeGait/16};
 	MatSetVal(&p->timeForSwingPhase, timeForSwingPhase2); 
 	float pressHightBuffer2[4]={10, 10, 12, 12};//{16, 18, 16, 18};
-	float stepHightBuffer2[4]={30, 60, 30, 30};//{12, 12, 14, 14};
+	float stepHightBuffer2[4]={12, 20, 22, 14};//{12, 12, 14, 14};
 	for(int i=0; i<4; i++)
 	{
 		p->pressHight[i] = pressHightBuffer2[i];
@@ -636,11 +664,11 @@ void CLASSMC_attitudeRegulation(struct_MC *p, int legNum)
 //	make body close to the surface in tort 
 if( p->gaitMode == 2 || p->gaitMode == 5 || p->gaitMode == 9)//
 {
-	if(p->legStatus[0] == 2 || p->legStatus[1] == 2 || p->legStatus[2] == 2 || p->legStatus[3] == 2)
-		p->footPos.element[legNum][2] += (StancePullHight -2.0) / p->timeForSwing.element[legNum][0] / (p->statusTimesBuffer[legNum][3] + p->statusTimesBuffer[legNum][4]);
 	if(p->legStatus[0] == 3 || p->legStatus[1] == 3 || p->legStatus[2] == 3 || p->legStatus[3] == 3)
 		p->footPos.element[legNum][2] += (StancePullHight -2.0) / p->timeForSwing.element[legNum][0] / (p->statusTimesBuffer[legNum][3] + p->statusTimesBuffer[legNum][4]);
-	if(p->legStatus[0] == 5 || p->legStatus[1] == 5 || p->legStatus[2] == 5 || p->legStatus[3] == 5)	
+	if(p->legStatus[0] == 4 || p->legStatus[1] == 4 || p->legStatus[2] == 4 || p->legStatus[3] == 4)
+		p->footPos.element[legNum][2] += (StancePullHight -2.0) / p->timeForSwing.element[legNum][0] / (p->statusTimesBuffer[legNum][3] + p->statusTimesBuffer[legNum][4]);
+	if(p->legStatus[0] == 6 || p->legStatus[1] == 6 || p->legStatus[2] == 6 || p->legStatus[3] == 6)	
 		p->footPos.element[legNum][2] -= (StancePullHight -2.0) / p->timeForSwing.element[legNum][0] / p->statusTimesBuffer[legNum][6]; 
 }
 //	make body close to the surface in amble 
@@ -1050,175 +1078,175 @@ else{
 			p->isSuction[legNum]++;
 			else p->isSuction[legNum]=0; 
 		}
-// 		else if(p->legStatus[legNum] == 5)
-// 	{
-//     	// 添加子状态机实现完整摆动周期
-//     	static int subStatus[4] = {0, 0, 0, 0}; // 为四条腿分别记录子状态: 0=初始, 1=抬起, 2=前进, 3=下落, 4=接触
-//     	static int tryCounters[4] = {0, 0, 0, 0}; // 记录每条腿的尝试次数
-//     	static float origPosition[4][3]; // 记录原始位置, 用于重置位置
-//     	const int MAX_TRIES = 3; // 最大重试次数
-    
-//     // 检测吸附状态
-//     if(adc[legNum] < pressureThreshold[legNum])
-// 	 {
-//         p->isSuction[legNum]++;
-//         // 如果连续检测到3次以上，认为吸附成功
-//         if(p->isSuction[legNum] >= 3) 
-// 		{
-//         // 成功吸附，重置子状态和计数器，继续正常状态转换
-//             subStatus[legNum] = 0;
-//             tryCounters[legNum] = 0;
-            
-//         // 正常的状态5处理逻辑
-//             p->statusTimes[legNum]--;
-//             if(p->statusTimes[legNum] < 0) {
-//                 if(p->gaitMode != 0x0C) {
-//                     sendAdhesionOnInf(legNum);
-//                 }
-//                 p->legStatus[legNum] = 6;
-//                 p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * 
-//                                        (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
-//                 p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
-//                 goto NEXTLEG2;
-//             }
-//         }
-//     } else {
-//         // 未检测到吸附点，重置吸附计数器
-//         p->isSuction[legNum] = 0;
-        
-//         // 如果子状态为0，表示第一次失败，记录原始位置并初始化子状态机
-//         if(subStatus[legNum] == 0) {
-//             origPosition[legNum][0] = p->ftsPos.element[legNum][0];
-//             origPosition[legNum][1] = p->ftsPos.element[legNum][1];
-//             origPosition[legNum][2] = p->ftsPos.element[legNum][2];
-//             subStatus[legNum] = 1; // 进入抬升状态
-//             tryCounters[legNum]++; // 增加尝试次数
-//         }
-        
-//         // 执行子状态机逻辑 - 完整摆动周期
-//         float liftHeight = 10.0 + tryCounters[legNum] * 2.0; // 根据尝试次数增加抬升高度
-//         float forwardOffset = 5.0 + tryCounters[legNum] * 3.0; // 根据尝试次数增加前进距离
-//         int subCycles = 10; // 每个子状态的周期数
-        
-//         switch(subStatus[legNum]) {
-//             case 1: // 抬升阶段
-//                 p->ftsPos.element[legNum][2] += liftHeight / subCycles;
-//                 if(--subCycles <= 0) {
-//                     subStatus[legNum] = 2;
-//                     subCycles = 10;
-//                 }
-//                 break;
-                
-//             case 2: // 前进阶段
-//                 // 根据机器人行进方向计算位移
-//                 if(p->targetCoMVelocity.element[0][0] > 0) {
-//                     p->ftsPos.element[legNum][0] += forwardOffset / subCycles;
-//                 } else if(p->targetCoMVelocity.element[0][0] < 0) {
-//                     p->ftsPos.element[legNum][0] -= forwardOffset / subCycles;
-//                 }
-                
-//                 if(p->targetCoMVelocity.element[1][0] > 0) {
-//                     p->ftsPos.element[legNum][1] += forwardOffset / subCycles * 0.5;
-//                 } else if(p->targetCoMVelocity.element[1][0] < 0) {
-//                     p->ftsPos.element[legNum][1] -= forwardOffset / subCycles * 0.5;
-//                 }
-                
-//                 if(--subCycles <= 0) {
-//                     subStatus[legNum] = 3;
-//                     subCycles = 10;
-//                 }
-//                 break;
-                
-//             case 3: // 下降阶段 - 使用抛物线轨迹
-//                 {
-//                     float progress = (10.0 - subCycles) / 10.0; // 0->1的进度
-//                     // 抛物线轨迹，保持较慢的下降速度
-//                     p->ftsPos.element[legNum][2] = origPosition[legNum][2] + liftHeight * (1 - progress * progress);
-                    
-//                     if(--subCycles <= 0) {
-//                         subStatus[legNum] = 4;
-//                         subCycles = 10;
-//                     }
-//                 }
-//                 break;
-                
-//             case 4: // 接触阶段 - 下压以增强吸附
-//                 p->ftsPos.element[legNum][2] -= 1.5; // 额外下压以寻找吸附点
-                
-//                 // 接触阶段结束，检查是否达到最大尝试次数
-//                 if(--subCycles <= 0) {
-//                     if(tryCounters[legNum] >= MAX_TRIES) {
-//                         // 多次尝试失败，放弃当前吸附
-//                         subStatus[legNum] = 0;
-//                         tryCounters[legNum] = 0;
-//                         controlRunFlag = 0;
-                        
-//                         // 强制进入下一状态
-//                         p->legStatus[legNum] = 6;
-//                         p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * 
-//                                                (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
-//                         p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
-//                         goto NEXTLEG2;
-//                     } else {
-//                         // 重置为初始状态，准备下一次尝试
-//                         subStatus[legNum] = 0;
-//                     }
-//                 }
-//                 break;
-//         }
-        
-//         // 安全限制：防止腿部移动超出安全范围
-//         float maxExploreRange = 20.0; // 最大探测范围(mm)
-//         float maxDepthRange = 25.0;   // 最大下压深度(mm)
-        
-//         // 如果超出安全范围，重新尝试或放弃
-//         if(fabsf(p->ftsPos.element[legNum][0] - origPosition[legNum][0]) > maxExploreRange ||
-//            fabsf(p->ftsPos.element[legNum][1] - origPosition[legNum][1]) > maxExploreRange ||
-//            (origPosition[legNum][2] - p->ftsPos.element[legNum][2]) > maxDepthRange) {
-            
-//             // 重置位置
-//             p->ftsPos.element[legNum][0] = origPosition[legNum][0];
-//             p->ftsPos.element[legNum][1] = origPosition[legNum][1];
-//             p->ftsPos.element[legNum][2] = origPosition[legNum][2];
-            
-//             // 如果这是最后一次尝试，则放弃
-//             if(tryCounters[legNum] >= MAX_TRIES) {
-//                 subStatus[legNum] = 0;
-//                 tryCounters[legNum] = 0;
-//                 controlRunFlag = 0;
-                
-//                 p->legStatus[legNum] = 6;
-//                 p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * 
-//                                          (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
-//                 p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
-//                 goto NEXTLEG2;
-//             }
-//         }
-//     }
-    
-//     // 不减少原始状态5的计时器，让子状态机有足够的时间完成摆动
-//     // 只有在成功吸附或放弃尝试时才会减少计时器
-// }
-		else if(p->legStatus[legNum] == 5)
+		
+//		else if(p->legStatus[legNum] == 5)
+//	{
+//    	// 添加子状态机实现完整摆动周期
+//    	static int subStatus[4] = {0, 0, 0, 0}; // 为四条腿分别记录子状态: 0=初始, 1=抬起, 2=前进, 3=下落, 4=接触
+//    	static int tryCounters[4] = {0, 0, 0, 0}; // 记录每条腿的尝试次数
+//    	static float origPosition[4][3]; // 记录原始位置, 用于重置位置
+//    	const int MAX_TRIES = 3; // 最大重试次数
+//    
+//    // 检测吸附状态
+//    if(adc[legNum] < pressureThreshold[legNum])
+//	 {
+//        p->isSuction[legNum]++;
+//        // 如果连续检测到3次以上，认为吸附成功
+//        if(p->isSuction[legNum] >= 3) 
+//		{
+//        // 成功吸附，重置子状态和计数器，继续正常状态转换
+//            subStatus[legNum] = 0;
+//            tryCounters[legNum] = 0;
+//            
+//        // 正常的状态5处理逻辑
+//            p->statusTimes[legNum]--;
+//            if(p->statusTimes[legNum] < 0) {
+//                if(p->gaitMode != 0x0C) {
+//                    sendAdhesionOnInf(legNum);
+//                }
+//                p->legStatus[legNum] = 6;
+//                p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * 
+//                                       (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
+//                p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
+//                goto NEXTLEG2;
+//            }
+//        }
+//    } else {
+//        // 未检测到吸附点，重置吸附计数器
+//        p->isSuction[legNum] = 0;
+//        
+//        // 如果子状态为0，表示第一次失败，记录原始位置并初始化子状态机
+//        if(subStatus[legNum] == 0) {
+//            origPosition[legNum][0] = p->ftsPos.element[legNum][0];
+//            origPosition[legNum][1] = p->ftsPos.element[legNum][1];
+//            origPosition[legNum][2] = p->ftsPos.element[legNum][2];
+//            subStatus[legNum] = 1; // 进入抬升状态
+//            tryCounters[legNum]++; // 增加尝试次数
+//        }
+//        
+//        // 执行子状态机逻辑 - 完整摆动周期
+//        float liftHeight = 10.0 + tryCounters[legNum] * 2.0; // 根据尝试次数增加抬升高度
+//        float forwardOffset = 5.0 + tryCounters[legNum] * 3.0; // 根据尝试次数增加前进距离
+//        int subCycles = 10; // 每个子状态的周期数
+//        
+//        switch(subStatus[legNum]) {
+//            case 1: // 抬升阶段
+//                p->ftsPos.element[legNum][2] += liftHeight / subCycles;
+//                if(--subCycles <= 0) {
+//                    subStatus[legNum] = 2;
+//                    subCycles = 10;
+//                }
+//                break;
+//                
+//            case 2: // 前进阶段
+//                // 根据机器人行进方向计算位移
+//                if(p->targetCoMVelocity.element[0][0] > 0) {
+//                    p->ftsPos.element[legNum][0] += forwardOffset / subCycles;
+//                } else if(p->targetCoMVelocity.element[0][0] < 0) {
+//                    p->ftsPos.element[legNum][0] -= forwardOffset / subCycles;
+//                }
+//                
+//                if(p->targetCoMVelocity.element[1][0] > 0) {
+//                    p->ftsPos.element[legNum][1] += forwardOffset / subCycles * 0.5;
+//                } else if(p->targetCoMVelocity.element[1][0] < 0) {
+//                    p->ftsPos.element[legNum][1] -= forwardOffset / subCycles * 0.5;
+//                }
+//                
+//                if(--subCycles <= 0) {
+//                    subStatus[legNum] = 3;
+//                    subCycles = 10;
+//                }
+//                break;
+//                
+//            case 3: // 下降阶段 - 使用抛物线轨迹
+//                {
+//                    float progress = (10.0 - subCycles) / 10.0; // 0->1的进度
+//                    // 抛物线轨迹，保持较慢的下降速度
+//                    p->ftsPos.element[legNum][2] = origPosition[legNum][2] + liftHeight * (1 - progress * progress);
+//                    
+//                    if(--subCycles <= 0) {
+//                        subStatus[legNum] = 4;
+//                        subCycles = 10;
+//                    }
+//                }
+//                break;
+//                
+//            case 4: // 接触阶段 - 下压以增强吸附
+//                p->ftsPos.element[legNum][2] -= 1.5; // 额外下压以寻找吸附点
+//                
+//                // 接触阶段结束，检查是否达到最大尝试次数
+//                if(--subCycles <= 0) {
+//                    if(tryCounters[legNum] >= MAX_TRIES) {
+//                        // 多次尝试失败，放弃当前吸附
+//                        subStatus[legNum] = 0;
+//                        tryCounters[legNum] = 0;
+//                        controlRunFlag = 0;
+//                        
+//                        // 强制进入下一状态
+//                        p->legStatus[legNum] = 6;
+//                        p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * 
+//                                               (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
+//                        p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
+//                        goto NEXTLEG2;
+//                    } else {
+//                        // 重置为初始状态，准备下一次尝试
+//                        subStatus[legNum] = 0;
+//                    }
+//                }
+//                break;
+//        }
+//        
+//        // 安全限制：防止腿部移动超出安全范围
+//        float maxExploreRange = 20.0; // 最大探测范围(mm)
+//        float maxDepthRange = 25.0;   // 最大下压深度(mm)
+//        
+//        // 如果超出安全范围，重新尝试或放弃
+//        if(fabsf(p->ftsPos.element[legNum][0] - origPosition[legNum][0]) > maxExploreRange ||
+//           fabsf(p->ftsPos.element[legNum][1] - origPosition[legNum][1]) > maxExploreRange ||
+//           (origPosition[legNum][2] - p->ftsPos.element[legNum][2]) > maxDepthRange) {
+//            
+//            // 重置位置
+//            p->ftsPos.element[legNum][0] = origPosition[legNum][0];
+//            p->ftsPos.element[legNum][1] = origPosition[legNum][1];
+//            p->ftsPos.element[legNum][2] = origPosition[legNum][2];
+//            
+//            // 如果这是最后一次尝试，则放弃
+//            if(tryCounters[legNum] >= MAX_TRIES) {
+//                subStatus[legNum] = 0;
+//                tryCounters[legNum] = 0;
+//                controlRunFlag = 0;
+//                
+//                p->legStatus[legNum] = 6;
+//                p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * 
+//                                         (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
+//                p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
+//                goto NEXTLEG2;
+//            }
+//        }
+//    }
+//    
+////     // 不减少原始状态5的计时器，让子状态机有足够的时间完成摆动
+////     // 只有在成功吸附或放弃尝试时才会减少计时器
+		 else if(p->legStatus[legNum] == 5)
 		{
-			p->statusTimes[legNum]--;
-			if(p->statusTimes[legNum] < 0)
-			{
-					if(p->gaitMode!=0x0C)
-				{
-					if(p->isSuction[legNum]<3)
-						controlRunFlag=0;
-					else
+		 	p->statusTimes[legNum]--;
+		 	if(p->statusTimes[legNum] < 0)
+		 	{
+		 			if(p->gaitMode!=0x0C)
+		 		{
+		 			if(p->isSuction[legNum]<3)
+		 				controlRunFlag=0;
+		 			else
 						sendAdhesionOnInf(legNum);
-				}
-				p->legStatus[legNum] = 6;
-				p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
-				p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
-				goto NEXTLEG2;
-			}
+		 		}
+		 		p->legStatus[legNum] = 6;
+		 		p->statusTimes[legNum] = floor(p->timeForSwing.element[legNum][0] / p->timePeriod * (p->swingStatusTimeFactor[6]-p->swingStatusTimeFactor[5]));
+		 		p->statusTimesBuffer[legNum][p->legStatus[legNum]] = p->statusTimes[legNum];
+		 		goto NEXTLEG2;
+		 	}
 			if(adc[legNum]<pressureThreshold[legNum]) ///????
-			p->isSuction[legNum]++;
-			else p->isSuction[legNum]=0;
+		 	p->isSuction[legNum]++;
+		 	else p->isSuction[legNum]=0;
 		}
 		else if(p->legStatus[legNum] == 6)
 		{
@@ -1654,7 +1682,9 @@ void runOneStep(struct_MC *p)
 air_control_status(p,0);
 CLASSMC_inverseKinematics(p);
 CLASSMC_setJointPosition(p);
+	
 }
+
 
 void downwardProbing(struct_MC *p)
 {
